@@ -413,7 +413,7 @@ export function App() {
     if (reload) window.location.reload();
   }, [auth?.via, clearPendingKeys, loadHealth, t]);
 
-  const { selectedMachineRef, selectTarget, selectTargetRef, picks } = useSelectTarget({ selectedMachineId, setConnected, setConnectedBefore, setSelectedMachineId, setSelectedPaneId, setAutoSelected, setDrawerOpen, setOutputStopped, setNotificationViewTarget, setTerminalPeek, pendingLink, pendingFile, setLinkLanded, selectionHint, selectionSince, rosterSeq, snapshot, selectedMachine, selectedPaneId, setHeaderNote, linkTick, movingPanes, onPick: () => { setupGuide.stepAside(); } });
+  const { selectedMachineRef, selectTarget, selectTargetRef, picks, takesKeyboard } = useSelectTarget({ selectedMachineId, setConnected, setConnectedBefore, setSelectedMachineId, setSelectedPaneId, setAutoSelected, setDrawerOpen, setOutputStopped, setNotificationViewTarget, setTerminalPeek, pendingLink, pendingFile, setLinkLanded, selectionHint, selectionSince, rosterSeq, snapshot, selectedMachine, selectedPaneId, setHeaderNote, linkTick, movingPanes, onPick: () => { setupGuide.stepAside(); } });
 
   const { selectPane } = useSelectPane({ pendingLink, pendingFile, setLinkLanded, selectionHint, selectedPaneId, setSelectedPaneId, setNotificationViewTarget, setTerminalPeek, setAutoSelected, setDrawerOpen, setHeaderNote, onPick: (id, leaves) => {
     if (leaves) startPaneTiming(paneStorageId(selectedMachineId, id));
@@ -1364,7 +1364,7 @@ export function App() {
                         controls={active && itemActive ? paneControls : undefined}
                         findRequest={active && findRequest.paneId === item?.pane_id ? findRequest.serial : 0}
                         searchRequest={searchRequest.slot === slot && searchRequest.machineId === machineId && searchRequest.paneId === item?.pane_id ? searchRequest.serial : 0}
-                        autoSelected={active ? autoSelected : true}
+                        autoSelected={active ? autoSelected && !takesKeyboard : true}
                         terminalFontSize={settings.terminalFontSize}
                         split={herdrSplit || paneSplit}
                         terminalWheelSpeed={settings.terminalWheelSpeed}

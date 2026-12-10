@@ -29,6 +29,7 @@ import { checkCommandArrows } from "./terminal-command-arrows-regression.ts";
 import { checkFolderFilter, checkNewFolder } from "./folder-filter-regression.ts";
 import { checkPaletteKeys } from "./palette-keys-regression.ts";
 import { checkFollowHerdrFocus } from "./follow-focus-regression.ts";
+import { checkClosedPaneKeyboard } from "./closed-pane-keyboard-regression.ts";
 import { checkRelayPanel } from "./relay-panel-regression.ts";
 import { checkConnectDialogScroll } from "./connect-dialog-scroll-regression.ts";
 import { systemUsageContext, UsageService } from "../apps/host/services/usage/usage.ts";
@@ -361,7 +362,7 @@ try {
     console.log("PASS palette buttons keep native Enter, IME keeps its keys, and arrow selection stays visible on short desktop and phone lists");
     await checkPaletteKeys(page, { workspaceId: workspaces[1]! });
     await checkFollowHerdrFocus(page, { workspaceId: workspaces[1]! });
-
+    await checkClosedPaneKeyboard(page);
     const badge = page.locator(".pane-item.is-selected .badge");
     await herdrRpc("pane.report_agent", { pane_id: paneA, source: "manual", agent: "claude", state: "blocked" });
     await until(async () => await badge.getAttribute("data-status") === "blocked", "blocked baseline");
@@ -1213,7 +1214,6 @@ try {
     await selectPane(paneA);
     assert.equal(await composer.inputValue(), "draft for A");
     console.log("PASS drafts stay with their panes");
-
 
     for (const returnBeforeAck of [false, true]) {
       await composer.fill("# confirmed draft");

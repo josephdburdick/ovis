@@ -8,6 +8,7 @@ import { pageSearch } from "./pageQuery.ts";
 import type { TerminalPeek } from "./terminalPeek.ts";
 import { markSelection, type SelectionMark } from "./selectionMark.ts";
 import { paneAfterClose } from "./paneAfterClose.ts";
+import { closedHere, keyboardAfterClose } from "./ownClose.ts";
 import { lastViewedPane, rememberViewedPane } from "./lastViewedPane.ts";
 import type { PaneView } from "./actions.ts";
 import type { Translate } from "./i18n.ts";
@@ -165,6 +166,11 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
     selectionSince.current = rosterSeq.current;
   }, []);
   const selectTargetRef = useRef(selectTarget); selectTargetRef.current = selectTarget;
+  // The pane the selection landed on after a close asked for on this device (lib/ownClose.ts). It stays an
+  // automatic pick for the address bar, which makes no Back entry that would lead to the closed pane
+  const [closeHeir, setCloseHeir] = useState<{ machine: string; pane: string } | null>(null);
+  const takesKeyboard = closeHeir !== null && closeHeir.machine === selectedMachineId && closeHeir.pane === selectedPaneId;
+  useEffect(() => { if (closeHeir !== null && !takesKeyboard) setCloseHeir(null); }, [closeHeir, takesKeyboard]);
   const lastSeen = useRef<{ machine: string; pane: string; roster: NonNullable<typeof snapshot>; previous: string | null } | null>(null);
   useEffect(() => {
     // An offline PC's cached roster cannot invalidate a selection.
@@ -238,8 +244,10 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
         setAutoSelected(true);
         return;
       }
-      setSelectedPaneId(fallback(current));
+      const heir = fallback(current);
+      setSelectedPaneId(heir);
       setAutoSelected(true);
+      if (heir !== null && keyboardAfterClose(closedHere(selectedMachineId, selectedPaneId))) setCloseHeir({ machine: selectedMachineId, pane: heir });
     }).catch(() => { /* a failed read is not evidence that the pane disappeared */ });
     return () => { cancelled = true; };
   }, [snapshot, selectedPaneId, selectedMachineId, selectedMachine?.state, linkTick]);
@@ -247,7 +255,7 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
     storeSelection(selectedMachineId, selectedPaneId);
     if (selectedPaneId !== null) rememberViewedPane("pc", selectedMachineId, selectedMachineId, selectedPaneId);
   }, [selectedMachineId, selectedPaneId]);
-  return { selectedMachineRef, selectTarget, selectTargetRef, picks };
+  return { selectedMachineRef, selectTarget, selectTargetRef, picks, takesKeyboard };
 }
 
 export function useSelectPane({ pendingLink, pendingFile, setLinkLanded, selectionHint, selectedPaneId, setSelectedPaneId, setNotificationViewTarget, setTerminalPeek, setAutoSelected, setDrawerOpen, setHeaderNote, onPick }: {
