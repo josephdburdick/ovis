@@ -7,7 +7,7 @@ import { linkLanding, machineGone, notificationLanding, notificationTargetFromSe
 import { pageSearch } from "./pageQuery.ts";
 import type { TerminalPeek } from "./terminalPeek.ts";
 import { markSelection, type SelectionMark } from "./selectionMark.ts";
-import { paneAfterClose } from "./paneAfterClose.ts";
+import { paneAfterClose, paneShownFor } from "./paneAfterClose.ts";
 import { closedHere, keyboardAfterClose } from "./ownClose.ts";
 import { lastViewedPane, rememberViewedPane } from "./lastViewedPane.ts";
 import type { PaneView } from "./actions.ts";
@@ -170,7 +170,15 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
   // automatic pick for the address bar, which makes no Back entry that would lead to the closed pane
   const [closeHeir, setCloseHeir] = useState<{ machine: string; pane: string } | null>(null);
   const takesKeyboard = closeHeir !== null && closeHeir.machine === selectedMachineId && closeHeir.pane === selectedPaneId;
-  useEffect(() => { if (closeHeir !== null && !takesKeyboard) setCloseHeir(null); }, [closeHeir, takesKeyboard]);
+  useEffect(() => {
+    if (closeHeir === null) return;
+    if (!takesKeyboard) { setCloseHeir(null); return; }
+    // One handoff: over once the focus goes anywhere. A terminal that attaches or refits later would else
+    // take the keyboard back from a field the person has moved to since
+    const spent = (): void => setCloseHeir(null);
+    document.addEventListener("focusin", spent, true);
+    return () => document.removeEventListener("focusin", spent, true);
+  }, [closeHeir, takesKeyboard]);
   const lastSeen = useRef<{ machine: string; pane: string; roster: NonNullable<typeof snapshot>; previous: string | null } | null>(null);
   useEffect(() => {
     // An offline PC's cached roster cannot invalidate a selection.
@@ -236,18 +244,19 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
       if (cancelled || moving() || current.panes.some((pane) => pane.pane_id === selectedPaneId)) return;
       const hint = selectionHint.current;
       selectionHint.current = null;
+      let heir: string | null;
       if (hint && hint.machine === selectedMachineId && hint.pane === selectedPaneId) {
         const landed = resolveLink(current, { workspace: hint.workspace, workspaceSlug: null, pane: hint.pane });
         if (landed.note) { setHeaderNote(landed.note); onLinkMissRef.current?.(); }
         setNotificationViewTarget(null); setTerminalPeek(null);
-        setSelectedPaneId(landed.pane ?? fallback(current));
-        setAutoSelected(true);
-        return;
-      }
-      const heir = fallback(current);
-      setSelectedPaneId(heir);
+        heir = landed.pane ?? fallback(current);
+      } else heir = fallback(current);
+      // a zoomed tab shows its zoomed pane alone, and the selection is sent on to it (useSelectedLayout): the
+      // keyboard is for the pane shown
+      const typed = heir !== null && keyboardAfterClose(closedHere(selectedMachineId, selectedPaneId)) ? paneShownFor(current, heir) : null;
+      setSelectedPaneId(typed ?? heir);
       setAutoSelected(true);
-      if (heir !== null && keyboardAfterClose(closedHere(selectedMachineId, selectedPaneId))) setCloseHeir({ machine: selectedMachineId, pane: heir });
+      if (typed !== null) setCloseHeir({ machine: selectedMachineId, pane: typed });
     }).catch(() => { /* a failed read is not evidence that the pane disappeared */ });
     return () => { cancelled = true; };
   }, [snapshot, selectedPaneId, selectedMachineId, selectedMachine?.state, linkTick]);
