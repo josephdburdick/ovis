@@ -1,6 +1,6 @@
 /**
- * The pairing code made for a PC in no account (the relay tab's QR code; docs/account.md, "Who may admit a
- * device"): a device that pairs with it through the relay is no device of the PC until it has linked itself into
+ * The pairing code made for a PC in no account (the relay tab's QR code; docs/relay.md, "Who gets
+ * in"): a device that pairs with it through the relay is no device of the PC until it has linked itself into
  * an account. No test sleeps: the clock a waiting device is bounded on is moved by hand, and every wait is for the
  * event its line names, bounded.
  */
@@ -14,7 +14,7 @@ import { DIRECT_CARRIER } from "../../../packages/mux/relay-mux.ts";
 import { PAIRING_LINK_MS, PAIRING_USES } from "../services/access/devices.ts";
 import { handleRequest } from "../routes/dispatch.ts";
 import { privateStateFs } from "../platform/private-state.ts";
-import { LEAVING_MS } from "../relay/session.ts";
+import { LEAVING_MS } from "../relay/session-policy.ts";
 import { bounded, deferred, TestClock } from "../relay/test-helpers.ts";
 import { ask, ended, linkRecord, pair, pairingPc, phone, sendLink, setUpFor, signedInWith, signIn, untilNextRead, vouchFor, type Answer, type Pc, type Phone } from "./pairing.test-helpers.ts";
 
@@ -72,7 +72,7 @@ function holdRecordCheck() {
   return { reached: reached.promise, release: () => gate.resolve() };
 }
 
-/** The enrollment barrier as it is on disk (docs/account.md, "Enrolling a PC"), null with none. */
+/** The enrollment barrier as it is on disk, null with none. */
 function barrier(f: Pc): unknown {
   const path = join(f.stateDir, "account-enrolling.json");
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;

@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, isAbsolute, join } from "node:path";
-import { loginEnvProbe, loginShell } from "../agents/common/shell-agent.ts";
+import { loginEnvProbe, loginShell } from "../platform/login-shell.ts";
 import type { HcConnection } from "../../../packages/hc/connection.ts";
 import { SERVER_ENV } from "./hc-connect.ts";
 import { TERMINAL_COLOUR } from "../../../packages/hc/layout-ops.ts";
@@ -19,7 +19,7 @@ type SourceEnv = Record<string, string | undefined>;
 const SESSION_ENV = /^(?:HOME|USER|LOGNAME|SHELL|PATH|LANG|LC_[A-Z_]+|TZ|TMPDIR|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|SSH_AUTH_SOCK|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|ZDOTDIR|XDG_CONFIG_HOME)$/;
 
 /**
- * BUN_BE_BUN is the compiled server's own: it sets it to run the probe as Bun (apps/host/agents/common/shell-agent.ts), the probe prints it back
+ * BUN_BE_BUN is the compiled server's own: it sets it to run the probe as Bun (apps/host/platform/login-shell.ts), the probe prints it back
  * with the rest, and a pane that had it would run every Bun-compiled program (an agent's CLI, this server) as bare Bun.
  */
 const NOT_SETTINGS = /^(?:PWD|OLDPWD|SHLVL|_|TERM|COLORTERM|BUN_BE_BUN|HC_.*|HERDR_.*)$/;
@@ -197,37 +197,15 @@ export function envAfterCommand(command: string, withEnv: string): Env | null {
 }
 
 /**
- * What a running core should be restarted with (`server.restart`'s `environment`), where it hands every terminal a
- * NO_COLOR the login does not set; its PATH then gets the login's folders first, as forCore gives Ovis's panes. A PATH
- * alone restarts nothing: the login's can differ at every read (fnm's per-shell folders), and forCore covers Ovis's own
- * panes. The rest of the core's environment stays. null: nothing to fix.
+ * Whether a running core hands the terminals it starts by itself (one `keep` brings back, one the Herdr app opens) an
+ * environment the login does not have: an agent's NO_COLOR. A PATH alone counts for nothing: the login's can differ at
+ * every read (fnm's per-shell folders), and forCore gives Ovis's own terminals the login's.
  */
-export function coreEnvFix(core: Env, login: Env): Env | null {
-  if (!("NO_COLOR" in core) || "NO_COLOR" in login) return null;
-  const fixed = { ...core };
-  delete fixed["NO_COLOR"];
-  const path = forCore(login, core)["PATH"];
-  if (path !== undefined) fixed["PATH"] = path;
-  // hc takes no environment without PATH; what names a place or a session (HC_*, PWD) is the next launcher's
-  for (const name of Object.keys(fixed)) if (NOT_SETTINGS.test(name)) delete fixed[name];
-  return fixed["PATH"] ? fixed : null;
+export function lacksLoginEnv(core: Env, login: Env): boolean {
+  return "NO_COLOR" in core && !("NO_COLOR" in login);
 }
 
-/**
- * Restarts a core that runs with an environment coreEnvFix finds wrong, where hc takes one on a restart (hc 0.1.20
- * `restart_environment`): its programs keep running, and terminals it starts itself (one `keep` brings back, one the
- * Herdr app opens) get the login's PATH and colour too. True when it was restarted.
- */
-export async function fixCoreEnvironment(hc: Pick<HcConnection, "call" | "hello">, login: Env, read: (hc: Pick<HcConnection, "call" | "hello">) => Promise<Env | null> = coreEnvironment): Promise<boolean> {
-  if (!(await hc.hello()).features.includes(RESTART_ENVIRONMENT)) return false;
-  const core = await read(hc);
-  const environment = core === null ? null : coreEnvFix(core, login);
-  if (environment === null) return false;
-  await hc.call("server.restart", { environment });
-  return true;
-}
-
-/** hello's feature for `server.restart` taking an `environment` (hc 0.1.20) */
+/** hello's feature for `server.restart` taking an `environment` (hc 0.1.20): such a core is asked for its environment */
 const RESTART_ENVIRONMENT = "restart_environment";
 
 /**

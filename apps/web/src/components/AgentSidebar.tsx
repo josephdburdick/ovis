@@ -19,7 +19,8 @@ import { paneMuteKey } from "../lib/paneMutes.ts";
 import { agentContext, agentTabName, paneMark, titleOnlyNamesAgent } from "../lib/sidebarAgents.ts";
 import { agentName } from "../lib/runtimeMove.ts";
 import { customTabLabel } from "../lib/tabName.ts";
-import { useSettings, type Settings } from "../lib/settings.ts";
+import { useSettings } from "../lib/settings.ts";
+import type { Settings } from "../lib/settings-model.ts";
 import { SHEET_QUERY } from "../lib/sheets.ts";
 import { useMediaQuery } from "../lib/useMediaQuery.ts";
 import { useSidebarActivity } from "../lib/sidebarActivity.tsx";
@@ -41,7 +42,7 @@ import { useAgentOwnMenu } from "./agentOwnMenu.ts";
 import { agentTabMenuItems, agentTabMoveItems } from "./agentTabMenu.ts";
 import { moveDestinations } from "../lib/layoutTargets.ts";
 import { RowMenu, type RowMenuItem } from "./RowMenu.tsx";
-import { BackgroundBadge, compactWorktreeName, ContextBadge, displayPaneTitle, onRowContextMenu, PlanBadge, StatusBadge } from "./Sidebar.tsx";
+import { BackgroundBadge, compactWorktreeName, ContextBadge, displayPaneTitle, onRowContextMenu, PlanBadge, StatusBadge } from "./SidebarParts.tsx";
 import "./AgentSidebar.css";
 
 interface AgentRowBodyProps {
@@ -52,10 +53,10 @@ interface AgentRowBodyProps {
   context: string;
   /** what herdr plugins report on the pane (`$name` tokens), in the order herdr's rows draw them */
   tokens: readonly string[];
-  backgroundTasks?: number;
-  plan?: PlanSummary;
+  backgroundTasks?: number | undefined;
+  plan?: PlanSummary | undefined;
   paneContext?: PaneContext | undefined;
-  status?: AgentStatus;
+  status?: AgentStatus | undefined;
   note?: string | null;
   muted: boolean;
   locked?: boolean;
@@ -63,8 +64,8 @@ interface AgentRowBodyProps {
   blockedNote?: string | null;
   blockedLabel?: string | null;
   /** how far the agent says it is, 0 to 100 (herdr-core's OSC 7501 progress) */
-  progress?: number;
-  helper?: boolean;
+  progress?: number | undefined;
+  helper?: boolean | undefined;
   since?: string | null;
 }
 
@@ -135,14 +136,14 @@ export interface AgentSidebarProps {
   selectedPaneId: string | null;
   stateWord(machine: Machine): string;
   /** this device only watches: it sees the shared mutes and cannot change them */
-  watching?: boolean;
+  watching?: boolean | undefined;
   foldRequest?: { folded: boolean; seq: number } | null;
   listId?: string;
   onSelect(machineId: string, paneId: string): void;
   /** the row menu's tab items (agentTabMenu.ts); without them the menu holds the agent's own items only */
   tabActions?: Pick<AppActions, "openNewTab" | "renameTabOf" | "closeTabOf" | "moveTabToWorkspace">;
   /** a PC's layout offer: Rename tab only where its tab row renames (lib/machineContext.tsx) */
-  appLayout?: (machineId: string) => LayoutOffer;
+  appLayout?: ((machineId: string) => LayoutOffer) | undefined;
   /** the sidebar's only list (the switch's Agents): no heading, never folded, its agents in state groups */
   alone?: boolean;
 }
@@ -284,7 +285,7 @@ export function agentSortItems(settings: Settings, update: (patch: Partial<Setti
 }
 
 /** `workspaces`: Move to workspace… turned the menu into its second level, the workspaces the tab can go to */
-interface PinMenu { key: string; anchor: HTMLElement; point?: { x: number; y: number }; previousFocus?: HTMLElement | null; workspaces?: boolean }
+interface PinMenu { key: string; anchor: HTMLElement; point?: { x: number; y: number } | undefined; previousFocus?: HTMLElement | null | undefined; workspaces?: boolean }
 
 export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stateWord, watching = false, foldRequest = null, listId: givenListId, onSelect, tabActions, appLayout, alone = false }: AgentSidebarProps) {
   const t = useT();

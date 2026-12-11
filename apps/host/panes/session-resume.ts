@@ -1,14 +1,5 @@
-import type { AgentSessionInfo, PaneInfo } from "../../../packages/protocol/herdr-api.generated.ts";
+import type { AgentSessionInfo, PaneInfo } from "../../../packages/protocol/runtime-api.ts";
 import type { SessionHistoryAgent } from "../../../packages/protocol/protocol.ts";
-import { coreConnection, hcMachine } from "../herdr-core/runtime.ts";
-import { capabilities } from "../runtime/capabilities.ts";
-
-export const OVIS_AGENT_LAUNCH_LABEL = "ovis.agent-launch";
-
-export async function markLocalAgentLaunch(pane: string, platform: string): Promise<void> {
-  if (platform !== "linux" || pane.includes("/") || hcMachine() !== null || capabilities().attach !== "hc") return;
-  await coreConnection().call("terminal.label", { terminal: pane, labels: { [OVIS_AGENT_LAUNCH_LABEL]: "1" } });
-}
 
 export const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$/;
 const FILE_ID = /(?:^|[_-])([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/i;
@@ -42,6 +33,11 @@ export function resumeSessionId(harness: string, info: AgentSessionInfo | null |
   return info.kind === "path" ? FILE_ID.exec(info.value.split(/[/\\]/).at(-1) ?? "")?.[1] ?? null : null;
 }
 
+/** Whether a live pane of this PC names this session: a launch resuming it is refused then (beginPersonResume). */
+export function sessionInUse(harness: string, session: string, panes: readonly PaneInfo[]): boolean {
+  return panes.some((pane) => !pane.pane_id.includes("/") && resumeSessionId(harness, pane.agent_session) === session);
+}
+
 const launching = new Set<string>();
 export interface ResumeLock extends Disposable {
   matches(harness: string, session: string): boolean;
@@ -67,7 +63,7 @@ export async function beginPersonResume(harness: string, session: string, snapsh
   if (!lock) return { agent_started: false, error: { code: "resume_in_progress", message: "This session is being resumed." } };
   let starting = false;
   try {
-    if ((await snapshot()).panes.some((pane) => !pane.pane_id.includes("/") && resumeSessionId(harness, pane.agent_session) === session)) {
+    if (sessionInUse(harness, session, (await snapshot()).panes)) {
       return { agent_started: false, error: { code: "session_in_use", message: "A live pane already runs this session." } };
     }
     starting = true;

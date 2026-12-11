@@ -10,9 +10,12 @@ import { homedir } from "node:os";
 import { AGENT_CATALOG, catalogPlatform, commandProblems, type AgentCatalogEntry, type AgentTabStarted, type CatalogPlatform } from "../../../packages/protocol/agent-catalog.ts";
 import type { AgentDetector } from "./agent-catalog-detect.ts";
 import { hcMachine } from "../herdr-core/runtime.ts";
-import { paneProcessInfo, paneSendKeys, paneSendText, sessionSnapshot, tabClose, tabCreate, workspaceCreate } from "../herdr/client.ts";
-import { badRequest, conflictResponse, errorResponse, jsonResponse, readJsonObject, setRequestRoute } from "../platform/http.ts";
-import { paneShell, shellCommandLine, type PaneShell } from "../agents/common/shell-agent.ts";
+import { paneProcessInfo, sessionSnapshot, tabClose, tabCreate, workspaceCreate } from "../herdr/client.ts";
+import { ovisWriter, sendKeys, sendText } from "../terminal/input-ledger.ts";
+import { badRequest, conflictResponse, jsonResponse, readJsonObject, setRequestRoute } from "../platform/http.ts";
+import { errorResponse } from "../herdr/worded-errors.ts";
+import { paneShell } from "../agents/common/shell-agent.ts";
+import { shellCommandLine, type PaneShell } from "../platform/shell-quote.ts";
 import { descendantProcesses, windowsProcessTable, type ProcessRow } from "../platform/windows-processes.ts";
 
 export const INSTALL_PATH = "/api/agent-catalog/install";
@@ -82,14 +85,14 @@ const FIELDS: Record<string, readonly string[]> = { [INSTALL_PATH]: ["agent", "a
 
 type Running = { paneId: string | null; typedAt: number | null; seenRunning: boolean };
 
-/** Types `text` into the pane's shell and runs it: the Enter a person presses (CR) on POSIX, the Enter key on Windows (see shell-agent.ts). */
+/** Types `text` into the pane's shell and runs it: the Enter a person presses (CR) on POSIX, the Enter key on Windows (see shell-agents.ts). */
 async function typeAndRun(paneId: string, text: string, shell: PaneShell): Promise<void> {
   if (shell === "posix") {
-    await paneSendText(paneId, `${text}\r`);
+    await sendText(ovisWriter("agent"), paneId, `${text}\r`);
     return;
   }
-  await paneSendText(paneId, text);
-  await paneSendKeys(paneId, ["Enter"]);
+  await sendText(ovisWriter("agent"), paneId, text);
+  await sendKeys(ovisWriter("agent"), paneId, ["Enter"]);
 }
 
 export class AgentInstaller {

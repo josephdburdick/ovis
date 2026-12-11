@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as herdr from "../herdr/client.ts";
 import * as processStart from "../platform/process-start.ts";
-import * as gjcRuntime from "../agents/gjc/gjc-runtime.ts";
+import * as agentProcesses from "../agents/common/agent-processes.ts";
 import * as omoModule from "../agents/omo/omo.ts";
 import { connectionData } from "./connections.ts";
 import { createPendingDelivery } from "./pending.ts";
@@ -31,7 +31,7 @@ function delivery(foreground: { pid: number; name: string; argv0?: string; argv?
     hooks.read?.();
     return { text } as Awaited<ReturnType<typeof herdr.paneRead>>;
   });
-  const hooks: { paste?: () => void; keys?: () => void; read?: () => void; submitText?: () => void } = {};
+  const hooks: { paste?: (() => void) | undefined; keys?: () => void; read?: (() => void) | undefined; submitText?: () => void } = {};
   spyOn(herdr, "paneSendText").mockImplementation(async (_pane, text) => { if (count.atPaste < 0) count.atPaste = count.reads; writes.push(text); hooks.paste?.(); if (afterPaste !== undefined) screen = afterPaste; });
   spyOn(herdr, "paneSendKeys").mockImplementation(async (_pane, keys) => { if (count.atEnter < 0) count.atEnter = count.reads; writes.push(keys.join(",")); hooks.keys?.(); });
   const owner = { data: connectionData({ deviceId: undefined, readOnly: false }), getBufferedAmount: () => 0, send: (value: string) => { frames.push(JSON.parse(value) as Frame); return 1; } };
@@ -265,7 +265,7 @@ it("judges the process by the last read: a shell that replaced Codex between two
 it("refuses an agent-only message on Windows, even with Codex running under the pane's shell", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
-  spyOn(gjcRuntime, "recentProcessTable").mockResolvedValue([
+  spyOn(agentProcesses, "recentProcessTable").mockResolvedValue([
     { pid: 41000, parent: 1, path: "C:\\Windows\\pwsh.exe", commandLine: "pwsh.exe" },
     { pid: 41002, parent: 41000, path: "C:\\tools\\codex.exe", commandLine: "codex.exe" },
   ]);

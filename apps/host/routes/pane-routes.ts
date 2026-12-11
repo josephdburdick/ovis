@@ -5,8 +5,12 @@ import { mergeCatalogSources } from "../agents/common/catalog-sources.ts";
 import { rememberPaneCommands, scanPaneCommands } from "../panes/commands.ts";
 import { paneDocuments, paneFiles } from "../services/files/files.ts";
 import { FILE_POLICY } from "../services/files/file-view.ts";
-import { badRequest, conflictResponse, errorResponse, isCount, isJsonObject, jsonResponse, layoutResponse, readJsonObject, requestFault, requestIdContext, setRequestRoute, wordedHeaders } from "../platform/http.ts";
-import { conversationImage, ConversationReadPending, ConversationUnavailable, forgetPaneTranscriptState, HistoryChanged, paneConversation, paneProcessRoots, paneTranscript, toolOutput, type ConversationPage } from "../panes/conversation.ts";
+import { badRequest, conflictResponse, isCount, isJsonObject, jsonResponse, readJsonObject, requestIdContext, setRequestRoute } from "../platform/http.ts";
+import { errorResponse, layoutResponse, requestFault, wordedHeaders } from "../herdr/worded-errors.ts";
+import { ConversationReadPending, ConversationUnavailable, HistoryChanged, paneConversation, toolOutput, type ConversationPage } from "../panes/conversation.ts";
+import { forgetPaneTranscriptState } from "../panes/transcript-state.ts";
+import { paneProcessRoots, paneTranscript } from "../panes/transcript-paths.ts";
+import { conversationImage } from "../panes/transcript-images.ts";
 import { copilotRecoverable, unavailableReason } from "../agents/common/conversation-shared.ts";
 import { MAX_SEARCH_QUERY, searchPattern, type ConversationSearchResponse } from "../../../packages/protocol/conversation-search.ts";
 import { PANE_SUMMARY_DEADLINE_MS, PANE_SUMMARY_KEEP_MS, PANE_SUMMARY_MAX_IDS, PANE_SUMMARY_PANE_MS, summaryOf, type PaneSummaries, type PaneSummary } from "../../../packages/protocol/pane-summary.ts";
@@ -14,15 +18,16 @@ import { searchConversationPages } from "../panes/conversation-search.ts";
 import { OPENCODE_TOOL_REF } from "../agents/opencode/opencode.ts";
 import { openCodeFlagVersion, openCodeInstalledVersion } from "../agents/opencode/opencode-service.ts";
 import { DevinHistoryChanged } from "../agents/devin/devin.ts";
-import { agentRename, HerdrError, integrationList, layoutSetSplitRatio, paneClear, paneClose, paneFind, paneFocus, paneGet, paneMoveBeside, paneProcessInfo, paneRead, paneRename, paneResize, paneScroll, paneScrollInfo, paneSelectionRead, paneSendKeys, paneSendText, paneSplit, paneSwap, paneSwapWith, paneZoom } from "../herdr/client.ts";
-import { plainPosixShell } from "../agents/common/shell-agent.ts";
+import { agentRename, HerdrError, integrationList, layoutSetSplitRatio, paneClear, paneClose, paneFind, paneFocus, paneGet, paneMoveBeside, paneProcessInfo, paneRead, paneRename, paneResize, paneScroll, paneScrollInfo, paneSelectionRead, paneSplit, paneSwap, paneSwapWith, paneZoom } from "../herdr/client.ts";
+import { ovisWriter, sendKeys, sendText } from "../terminal/input-ledger.ts";
+import { plainPosixShell } from "../platform/shell-quote.ts";
 import { paneContext, resolveAgent } from "../agents/common/pane-context.ts";
 import { versionSourceOf } from "../panes/pane-agent.ts";
 import { capabilities } from "../runtime/capabilities.ts";
 import { ompScreenContext } from "../agents/omp/omp-status.ts";
 import { PasteImageError, readImageBody, savePaneImage } from "../services/files/paste.ts";
 import { CLAUDE_REWIND_OPEN_MESSAGE } from "../dialogs/claude.ts";
-import { claudeRewindOpen } from "../panes/prompt.ts";
+import { claudeRewindOpen } from "../agents/claude/claude-input.ts";
 import { expandedDirectory } from "../services/files/directories.ts";
 import { ConversationDiagnostics } from "../panes/conversation-diagnostics.ts";
 import type { ApprovalHub } from "../approvals/hub.ts";
@@ -465,12 +470,12 @@ export async function handlePaneRequest(request: Request, url: URL, pathname: st
           // pending's omp start guard counts typing before the first key lands
           if (text) personTyped?.(paneId);
           // a line typed into a shell ends with the Enter a person presses (CR), as Ovis's own start lines do
-          // (shell-agent.ts): herdr-core holds a send for up to a minute while a typed line has no CR, Ctrl+C or Ctrl+U,
+          // (shell-agents.ts): herdr-core holds a send for up to a minute while a typed line has no CR, Ctrl+C or Ctrl+U,
           // so one ended with LF, which the shell runs all the same, would hold the chat of the agent it started (#5525).
           // Only a plain POSIX shell known to be in front: anything else (an agent, one behind ssh, a pane not read)
           // keeps its bytes, as LF is Ctrl+J there, a new line in an agent's box
           const front = agent === null ? (await paneProcessInfo(paneId).catch(() => null))?.foreground_processes?.[0]?.argv ?? undefined : undefined;
-          await paneSendText(paneId, front !== undefined && plainPosixShell(front) ? text.replace(/\r?\n/g, "\r") : text);
+          await sendText(ovisWriter("http"), paneId, front !== undefined && plainPosixShell(front) ? text.replace(/\r?\n/g, "\r") : text);
           return jsonResponse({ ok: true });
         });
       } catch (error) {
@@ -483,7 +488,7 @@ export async function handlePaneRequest(request: Request, url: URL, pathname: st
       return await serialize(paneId, async () => {
         await options.settleAfterTyping?.(paneId);
         if (keys.length) personTyped?.(paneId);
-        await paneSendKeys(paneId, keys);
+        await sendKeys(ovisWriter("http"), paneId, keys);
         return jsonResponse({ ok: true });
       });
     } catch (error) {

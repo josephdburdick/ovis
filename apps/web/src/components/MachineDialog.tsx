@@ -6,9 +6,9 @@ import { answerMachineSetup, fetchHealth, fetchMachineSetup, fetchPcInstall, sta
 import { apiFetch } from "../lib/api-request-id.ts";
 import { pcAccountStatus } from "../lib/account/join.ts";
 import { accountServiceHere } from "../lib/account/ownWindow.ts";
-import { AccountService } from "../lib/account/service.ts";
+import { AccountService } from "../../../../packages/account/service.ts";
 import { addOverSsh, sshAddListed, type SshAddOutcome } from "../lib/account/sshAdd.ts";
-import { indexedAccountStore, type AccountSession } from "../lib/account/store.ts";
+import { indexedAccountStore, type AccountSession } from "../../../../packages/account/store.ts";
 import { hostKeyFingerprints } from "../lib/hostKey.ts";
 import { useAnnouncedText } from "../lib/useAnnouncedText.ts";
 import { usePhoneSheetBack } from "../lib/sheetHistory.ts";
@@ -40,7 +40,7 @@ function installStage(phase: PcInstallJob["phase"], t: ReturnType<typeof useT>):
   }
 }
 
-export function MachineDialog({ machine, preset, updateRemote = false, onClose, onConnected }: { machine?: Machine; preset?: AddPcPreset; updateRemote?: boolean; onClose(): void; onConnected(id: string): void }) {
+export function MachineDialog({ machine, preset, updateRemote = false, onClose, onConnected }: { machine?: Machine | undefined; preset?: AddPcPreset | undefined; updateRemote?: boolean; onClose(): void; onConnected(id: string): void }) {
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const destinationField = useRef<HTMLInputElement>(null);
