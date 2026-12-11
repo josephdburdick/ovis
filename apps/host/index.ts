@@ -985,7 +985,7 @@ async function startServing(): Promise<void> {
   // serves and after any fallback, and leased for this server's life (let go of as the process ends): a machine
   // profile's own folder was claimed above (claimServerState)
   if (!profile) {
-    try { claimStateFolder(stateDir, { heldHere: herdrCore !== null }); }
+    try { claimStateFolder(stateDir, { heldHere: herdrCore?.held ?? false }); }
     catch (err) {
       console.error(`Ovis cannot start: ${err instanceof Error ? err.message : String(err)}.`);
       await herdrCore?.stop().catch((stopError: unknown) => console.error("The herdr-core runtime did not stop cleanly:", stopError));
