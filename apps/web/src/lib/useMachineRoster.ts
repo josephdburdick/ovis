@@ -21,7 +21,6 @@ import type { NotificationTarget } from "./notificationTarget.ts";
 import type { SelectionMark } from "./selectionMark.ts";
 import { otherTargets, type SplitState } from "./split.ts";
 import { deviceInUse, followsHerdrFocus, movingHerdrFocusOn } from "./followFocus.ts";
-import { closedHere } from "./ownClose.ts";
 import { pruneWaitingSends } from "./sentWaiting.ts";
 import { paneLifetimes } from "./paneLifetime.ts";
 import { displayPaneTitle } from "../components/SidebarParts.tsx";
@@ -486,7 +485,7 @@ export function useRosterEvents({ onPaneMoved, machineSessions, locked, onRoster
       if (message.type === "pane-focused" && followsHerdrFocus({
         enabled: followFocusRef.current, machineId: machine.id, paneId: message.pane_id, selection: selectionRef.current,
         splitOthers: splitShownRef.current ? otherTargets(splitRef.current) : [], linkPending: pendingLink.current !== null,
-        busy: deviceInUse(selectionRef.current), ownMove: movingHerdrFocusOn(machine.id) || closedHere(machine.id, selectionRef.current.paneId),
+        busy: deviceInUse(selectionRef.current), ownMove: movingHerdrFocusOn(machine.id),
       })) {
         selectionHint.current = null;
         setSelectedPaneId(message.pane_id);

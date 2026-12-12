@@ -61,7 +61,7 @@ export interface AppPaneSlotsProps {
   setTerminalPeek: ReturnType<typeof useSelectionState>["setTerminalPeek"];
   endPeek: ReturnType<typeof useSelectionState>["endPeek"];
   autoSelected: ReturnType<typeof useLinkLanding>["autoSelected"];
-  /** The selected pane takes the keyboard although it is an automatic pick: it took the place of a pane closed on this device. */
+  /** The selected pane takes the keyboard although it is an automatic pick: it took the place of a pane that closed with the keyboard in it. */
   takesKeyboard: boolean;
   wideScreen: ReturnType<typeof useSidebarLayout>["wideScreen"];
   viewPicks: ReturnType<typeof usePaneLensState>["viewPicks"];

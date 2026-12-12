@@ -7,8 +7,7 @@ import { linkLanding, machineGone, notificationLanding, notificationTargetFromSe
 import { pageSearch } from "./pageQuery.ts";
 import type { TerminalPeek } from "./terminalPeek.ts";
 import { markSelection, type SelectionMark } from "./selectionMark.ts";
-import { paneAfterClose, paneShownFor } from "./paneAfterClose.ts";
-import { closedHere, keyboardAfterClose } from "./ownClose.ts";
+import { keyboardAfterClose, paneAfterClose, paneShownFor } from "./paneAfterClose.ts";
 import { lastViewedPane, rememberViewedPane } from "./lastViewedPane.ts";
 import type { PaneView } from "./actions.ts";
 import type { Translate } from "./i18n.ts";
@@ -166,8 +165,8 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
     selectionSince.current = rosterSeq.current;
   }, []);
   const selectTargetRef = useRef(selectTarget); selectTargetRef.current = selectTarget;
-  // The pane the selection landed on after a close asked for on this device (lib/ownClose.ts). It stays an
-  // automatic pick for the address bar, which makes no Back entry that would lead to the closed pane
+  // The pane shown in place of one that closed with the keyboard in it. It stays an automatic pick for the
+  // address bar, which makes no Back entry that would lead to the closed pane
   const [closeHeir, setCloseHeir] = useState<{ machine: string; pane: string } | null>(null);
   const takesKeyboard = closeHeir !== null && closeHeir.machine === selectedMachineId && closeHeir.pane === selectedPaneId;
   useEffect(() => {
@@ -189,6 +188,9 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
     if (selectedPaneId !== null && snapshot.panes.some((pane) => pane.pane_id === selectedPaneId)) {
       const last = lastSeen.current?.machine === selectedMachineId ? lastSeen.current : null;
       const previous = last && last.pane !== selectedPaneId ? last.pane : (last?.previous ?? null);
+      // herdr's focus was followed off the pane before the roster dropped it: no fallback ran to hand the keyboard on
+      const gone = (id: string): boolean => last!.roster.panes.some((pane) => pane.pane_id === id) && !snapshot.panes.some((pane) => pane.pane_id === id);
+      if (previous !== null && gone(previous) && keyboardAfterClose()) setCloseHeir({ machine: selectedMachineId, pane: selectedPaneId });
       lastSeen.current = { machine: selectedMachineId, pane: selectedPaneId, roster: snapshot, previous };
     }
     const linked = pendingLink.current;
@@ -253,7 +255,7 @@ export function useSelectTarget({ selectedMachineId, setConnected, setConnectedB
       } else heir = fallback(current);
       // a zoomed tab shows its zoomed pane alone, and the selection is sent on to it (useSelectedLayout): the
       // keyboard is for the pane shown
-      const typed = heir !== null && keyboardAfterClose(closedHere(selectedMachineId, selectedPaneId)) ? paneShownFor(current, heir) : null;
+      const typed = heir !== null && keyboardAfterClose() ? paneShownFor(current, heir) : null;
       setSelectedPaneId(typed ?? heir);
       setAutoSelected(true);
       if (typed !== null) setCloseHeir({ machine: selectedMachineId, pane: typed });

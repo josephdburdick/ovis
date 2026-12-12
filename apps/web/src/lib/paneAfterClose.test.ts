@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { paneAfterClose, paneShownFor } from "./paneAfterClose.ts";
+import { keyboardAfterClose, paneAfterClose, paneShownFor } from "./paneAfterClose.ts";
 
 function roster(tree: Record<string, Record<string, string[]>>, focus: Record<string, string> = {}) {
   const workspaces = Object.entries(tree).map(([workspace_id, tabs], index) => ({ workspace_id, number: index + 1, active_tab_id: Object.keys(tabs)[0] }));
@@ -83,5 +83,18 @@ describe("paneShownFor", () => {
     expect(paneShownFor(zoomed("t1", false), "a")).toBe("a");
     expect(paneShownFor(zoomed("t1", true), "c")).toBe("c");
     expect(paneShownFor(zoomed("t1", true), "gone")).toBe("gone");
+  });
+});
+
+describe("keyboardAfterClose", () => {
+  const body = {} as HTMLElement;
+
+  it("hands the keyboard on when the focus fell to the page", () => {
+    expect(keyboardAfterClose({ activeElement: body, body })).toBe(true);
+    expect(keyboardAfterClose({ activeElement: null, body })).toBe(true);
+  });
+
+  it("leaves a focus that is somewhere else", () => {
+    expect(keyboardAfterClose({ activeElement: {} as Element, body })).toBe(false);
   });
 });

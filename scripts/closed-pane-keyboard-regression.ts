@@ -3,10 +3,9 @@ import type { Page } from "playwright-core";
 import { herdrRpc, paneClose, paneSplit, sessionSnapshot, tabClose } from "../apps/host/herdr/client.ts";
 
 /**
- * The keyboard in a pane that closes. Closed from this page (its Close button, the command palette), the pane
- * shown in its place takes the keyboard, in the same tab or in the tab that opens when the closed pane was its
- * tab's last, and Back gets no entry for the closed pane. Closed by herdr alone, the next pane is an automatic
- * pick and the keyboard stays out of it.
+ * The keyboard in a pane that closes, whoever closes it (its Close button, the command palette, herdr alone):
+ * the pane shown in its place takes the keyboard, in the same tab or in the tab that opens when the closed
+ * pane was its tab's last, and Back gets no entry for the closed pane. A focus outside the closed pane stays.
  */
 export async function checkClosedPaneKeyboard(page: Page): Promise<void> {
   const until = async (check: () => Promise<boolean>, label: string): Promise<void> => {
@@ -77,9 +76,19 @@ export async function checkClosedPaneKeyboard(page: Page): Promise<void> {
     await typeIn(byHerdr);
     await paneClose(byHerdr);
     await until(async () => await selectedPaneId() === kept, "the pane beside the one herdr closed is open");
+    await until(() => keyboardIn(kept), "the keyboard is in the pane left after a close this page did not ask for");
+
+    const elsewhere = (await paneSplit(kept, "right", false)).pane_id;
+    await typeIn(elsewhere);
+    // another workspace's row in the sidebar: the closing pane's own row and its tab are redrawn
+    const focusedRow = () => page.evaluate(() => document.activeElement?.matches(".pane-item:not(.is-selected) .pane-select") === true);
+    await page.evaluate(() => document.querySelector<HTMLElement>(".pane-item:not(.is-selected) .pane-select")?.focus());
+    assert.equal(await focusedRow(), true, "the focus is in the sidebar before the pane closes");
+    await paneClose(elsewhere);
+    await until(async () => await selectedPaneId() === kept, "the pane beside the closed one is open while the focus is elsewhere");
     await settled();
-    assert.equal(await keyboardIn(kept), false, "a pane picked after a close this page did not ask for takes no keyboard");
-    console.log("PASS a pane closed from this page hands the keyboard to the pane shown in its place, in its tab or the tab that opens, with no entry for Back, and a pane herdr closed leaves the keyboard out of the next one");
+    assert.equal(await focusedRow(), true, "a focus outside the closed pane stays where it is");
+    console.log("PASS a pane that closes, from this page or by herdr, hands the keyboard to the pane shown in its place, in its tab or the tab that opens, with no entry for Back, and leaves a focus that is elsewhere");
   } finally {
     for (const id of tabs) await tabClose(id).catch(() => undefined);
     await until(async () => (await selectedPaneId()) !== kept, "the selection left the closed tab").catch(() => undefined);

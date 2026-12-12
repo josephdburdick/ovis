@@ -61,3 +61,13 @@ export function paneShownFor(roster: Pick<Roster, "panes" | "layouts">, paneId: 
   const layout = roster.layouts?.find((entry) => entry.tab_id === tabId);
   return layout?.zoomed && roster.panes.some((pane) => pane.pane_id === layout.focused_pane_id && pane.tab_id === tabId) ? layout.focused_pane_id : paneId;
 }
+
+/**
+ * Whether the pane shown in place of a closed one takes the keyboard: only when the focus went with the
+ * closed pane and fell to the page, where every key would be dropped while the next pane is drawn as the
+ * current one. It holds whoever closed the pane (this device, another one, an agent, a shell that exits).
+ * A focus that is anywhere else (the Agents list, a dialog) stays where it is.
+ */
+export function keyboardAfterClose(doc: Pick<Document, "activeElement" | "body"> = document): boolean {
+  return doc.activeElement === null || doc.activeElement === doc.body;
+}
