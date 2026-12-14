@@ -31,3 +31,31 @@ it("shows a split shortcut's conflict without opening another shell", async () =
     await page.close();
   }
 });
+
+it("evens out the selected pane's tab through one ratio call per uneven split, on that pane's PC", async () => {
+  const ratio = spyOn(api, "setSplitRatio").mockResolvedValue(undefined);
+  const rect = { x: 0, y: 0, width: 120, height: 40 };
+  const roster = { current: {
+    panes: [{ pane_id: "t1", tab_id: "w1:t1" }, { pane_id: "t2", tab_id: "w1:t1" }, { pane_id: "t3", tab_id: "w1:t1" }],
+    layouts: [{ tab_id: "w1:t1", workspace_id: "w1", focused_pane_id: "t1", zoomed: false, area: rect, panes: [],
+      splits: [{ id: "split_0_root", direction: "down", ratio: 0.5, rect }, { id: "split_1_1", direction: "down", ratio: 0.5, rect }] }],
+  } } as unknown as Parameters<typeof layoutActions>[0]["roster"];
+  let loads = 0;
+  try {
+    const { evenOutPanes } = layoutActions({
+      selectedPaneId: "t1", paneSplits: true, offer: { split: true, arrange: true },
+      selection: { current: { machineId: "desk", paneId: "t1", generation: 1 } },
+      roster, load() { loads += 1; }, selectPane() {}, layoutRefused() {},
+    });
+    await act(async () => { evenOutPanes?.(); });
+    expect(ratio.mock.calls).toEqual([["w1:t1", [], 1 / 3, "desk"]]);
+    expect(loads).toBe(1);
+    expect(layoutActions({
+      selectedPaneId: "t1", paneSplits: true, offer: { split: true, arrange: false },
+      selection: { current: { machineId: "desk", paneId: "t1", generation: 1 } },
+      roster, load() {}, selectPane() {}, layoutRefused() {},
+    }).evenOutPanes).toBeNull();
+  } finally {
+    ratio.mockRestore();
+  }
+});
