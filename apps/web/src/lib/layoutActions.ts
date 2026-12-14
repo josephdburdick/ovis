@@ -1,10 +1,12 @@
 import type { SessionSnapshot } from "../../../../packages/protocol/protocol.ts";
 import type { AppActions } from "./actions.ts";
-import { splitPane, zoomPane } from "./api.ts";
+import { setSplitRatio, splitPane, zoomPane } from "./api.ts";
+import { evenRatios } from "./evenOut.ts";
 import { zoomMode, type ZoomMode } from "./layoutMap.ts";
 import { optimisticRoster } from "./optimisticRoster.ts";
 import type { LayoutOffer } from "./machineContext.tsx";
 import { selectionStill, type SelectionMark } from "./selectionMark.ts";
+import { paneSplitDirection } from "./splitDirection.ts";
 
 /**
  * herdr's layout calls on the selected pane, for the palette and the split shortcuts
@@ -24,8 +26,8 @@ export function layoutActions({ selectedPaneId, offer, paneSplits, selection, ro
   load: () => unknown;
   selectPane: (paneId: string) => void;
   layoutRefused: (what: string, err: unknown) => void;
-}): Pick<AppActions, "splitPane" | "zoomPane" | "toggleZoom"> {
-  if (selectedPaneId === null) return { splitPane: null, zoomPane: null, toggleZoom: null };
+}): Pick<AppActions, "splitPane" | "zoomPane" | "toggleZoom" | "evenOutPanes"> {
+  if (selectedPaneId === null) return { splitPane: null, zoomPane: null, toggleZoom: null, evenOutPanes: null };
   let asked: { paneId: string; mode: ZoomMode } | null = null;
   const zoom = (mode: ZoomMode): void => {
     const { machineId, paneId } = selection.current;
@@ -40,12 +42,13 @@ export function layoutActions({ selectedPaneId, offer, paneSplits, selection, ro
       const asked = selection.current;
       const from = asked.paneId;
       if (from === null) return;
+      const side = direction === "auto" ? paneSplitDirection(from) : direction;
       const lifetime = roster.current?.herdr_lifetime;
-      void splitPane(from, direction, focus, asked.machineId)
+      void splitPane(from, side, focus, asked.machineId)
         .then((pane) => {
           const current = selection.current.machineId === asked.machineId && roster.current?.herdr_lifetime === lifetime;
           if (current && !roster.current?.panes.some((item) => item.pane_id === pane.pane_id)) {
-            optimisticRoster.injectSplit(asked.machineId, from, direction, pane, lifetime);
+            optimisticRoster.injectSplit(asked.machineId, from, side, pane, lifetime);
           }
           void load();
           // herdr focused the new pane: the app follows, unless another pane or PC was opened
@@ -63,6 +66,16 @@ export function layoutActions({ selectedPaneId, offer, paneSplits, selection, ro
       const panes = roster.current?.panes.filter((pane) => pane.tab_id === tabId).length ?? 0;
       if (paneId === null || !layout || panes < 2) return;
       zoom(asked?.paneId === paneId ? (asked.mode === "on" ? "off" : "on") : zoomMode(layout, paneId));
+    },
+    evenOutPanes: !offer.arrange ? null : () => {
+      const { machineId, paneId } = selection.current;
+      const tabId = roster.current?.panes.find((pane) => pane.pane_id === paneId)?.tab_id;
+      const layout = roster.current?.layouts.find((entry) => entry.tab_id === tabId);
+      if (!layout) return;
+      const changes = evenRatios(layout);
+      if (changes.length === 0) return;
+      void changes.reduce<Promise<unknown>>((done, { path, ratio }) => done.then(() => setSplitRatio(layout.tab_id, path, ratio, machineId)), Promise.resolve())
+        .then(() => load()).catch((err) => layoutRefused("even out failed", err));
     },
   };
 }

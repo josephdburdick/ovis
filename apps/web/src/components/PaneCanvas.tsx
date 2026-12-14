@@ -20,6 +20,7 @@ import { besideListStyle, listAloneStyle, paneCardStyle, usePaneMotion } from ".
 import { beginLayoutResize } from "../lib/resizeHold.ts";
 import { CRAMPED_QUERY, layoutTopology, paneContextPress, paneFieldTarget, paneInput, SOLO_PANE_QUERY, soloPane, splitPath, splitRatioAt, tabRowHidden } from "../lib/paneCanvas.ts";
 import { RosterPane, useRosterSnapshot, useRosterStore } from "../lib/rosterStore.ts";
+import { paneSplitDirection } from "../lib/splitDirection.ts";
 import { rosterPanes } from "../lib/dagPane.ts";
 import { useT } from "../lib/i18n.ts";
 import { terminalWrapsWide } from "../lib/settings.ts";
@@ -479,17 +480,18 @@ export function PaneCanvas({ snapshot, pane, selectedPaneId, noPane = false, onS
     const workspace = snapshot?.workspaces.find((candidate) => candidate.workspace_id === item.workspace_id)?.label ?? "";
     return tabs.length === 1 ? workspace : `${workspace} · ${tab}`;
   };
-  // herdr's pane.move into the target's tab, right of it as Split right puts a new pane: the pane keeps its terminal
-  // and process, and a tab it leaves empty closes (apps/host/herdr/client.ts `paneMoveBeside`); a drag of its title then
-  // puts it on another side
+  // herdr's pane.move into the target's tab, on the side Split pane would put a new pane (lib/splitDirection.ts): the
+  // pane keeps its terminal and process, and a tab it leaves empty closes (apps/host/herdr/client.ts `paneMoveBeside`);
+  // a drag of its title then puts it on another side
   const bring = (moving: HerdrPane, target: HerdrPane): void => {
     const tabId = latest.current.tabId;
+    const side = paneSplitDirection(target.pane_id);
     setError(null);
-    void api.movePaneBeside(moving.pane_id, target.pane_id, "right").then((moved) => {
+    void api.movePaneBeside(moving.pane_id, target.pane_id, side).then((moved) => {
       if (!alive.current) return;
       onChanged();
       // a bridge from before panes moved between tabs answers cross_tab
-      const notice = !moved.changed && moved.reason === "cross_tab" ? t("This PC's bridge does not offer this yet") : paneMoveNotice(moved, "right", t);
+      const notice = !moved.changed && moved.reason === "cross_tab" ? t("This PC's bridge does not offer this yet") : paneMoveNotice(moved, side, t);
       if (notice !== null && latest.current.tabId === tabId) setError({ message: notice, detail: null });
     }, (reason: unknown) => { if (latest.current.tabId === tabId) fail(reason); });
   };
