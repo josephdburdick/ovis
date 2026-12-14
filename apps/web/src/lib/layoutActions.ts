@@ -3,6 +3,7 @@ import type { AppActions } from "./actions.ts";
 import { setSplitRatio, splitPane, zoomPane } from "./api.ts";
 import { evenRatios } from "./evenOut.ts";
 import { zoomMode, type ZoomMode } from "./layoutMap.ts";
+import { layoutTopology } from "./paneCanvas.ts";
 import type { LayoutOffer } from "./machineContext.tsx";
 import { selectionStill, type SelectionMark } from "./selectionMark.ts";
 import { paneSplitDirection } from "./splitDirection.ts";
@@ -40,7 +41,9 @@ export function layoutActions({ selectedPaneId, offer, paneSplits, selection, ro
     splitPane: !offer.split || !paneSplits ? null : (direction, focus = false) => {
       const asked = selection.current;
       if (asked.paneId === null) return;
-      void splitPane(asked.paneId, direction === "auto" ? paneSplitDirection(asked.paneId) : direction, focus, asked.machineId)
+      // the half the selection is in (AppPaneSlots `pane-slot`): another PC's half can show a pane with the same id
+      const half = document.querySelector(".pane-slot:not(.is-inactive)") ?? document;
+      void splitPane(asked.paneId, direction === "auto" ? paneSplitDirection(asked.paneId, half) : direction, focus, asked.machineId)
         .then((pane) => {
           void load();
           // herdr focused the new pane: the app follows, unless another pane or PC was opened
@@ -66,7 +69,14 @@ export function layoutActions({ selectedPaneId, offer, paneSplits, selection, ro
       if (!layout) return;
       const changes = evenRatios(layout);
       if (changes.length === 0) return;
-      void changes.reduce<Promise<unknown>>((done, { path, ratio }) => done.then(() => setSplitRatio(layout.tab_id, path, ratio, machineId)), Promise.resolve())
+      // a ratio is set by its split's path, which names another split once a pane closes or splits in the tab:
+      // the writes left stop there rather than resize a split that was not measured
+      const shape = layoutTopology(layout);
+      void changes.reduce<Promise<boolean>>((going, { path, ratio }) => going.then((still) => {
+        const now = roster.current?.layouts.find((entry) => entry.tab_id === layout.tab_id);
+        if (!still || !now || layoutTopology(now) !== shape) return false;
+        return setSplitRatio(layout.tab_id, path, ratio, machineId).then(() => true);
+      }), Promise.resolve(true))
         .then(() => load()).catch((err) => layoutRefused("even out failed", err));
     },
   };
