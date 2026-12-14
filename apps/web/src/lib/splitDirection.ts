@@ -20,9 +20,10 @@ export function splitDirectionFor(width: number, cellWidth: number): SplitPaneDi
 /**
  * splitDirectionFor the pane's frame on the canvas (PaneCanvas `data-layout-pane`), at the font its
  * terminal draws in (lib/ghostty/renderer.ts `ghostty-layer`), or the default font where it has none yet.
+ * `scope` is the canvas or split-view half to look in: two PCs' halves can show panes with the same id.
  */
-export function paneSplitDirection(paneId: string, measure: (family: string, size: number) => CharSize | null = measureChar): SplitPaneDirection {
-  const frame = [...document.querySelectorAll<HTMLElement>("[data-layout-pane]")]
+export function paneSplitDirection(paneId: string, scope: ParentNode = document, measure: (family: string, size: number) => CharSize | null = measureChar): SplitPaneDirection {
+  const frame = [...scope.querySelectorAll<HTMLElement>("[data-layout-pane]")]
     .find((candidate) => candidate.dataset["layoutPane"] === paneId && candidate.getBoundingClientRect().width > 0);
   if (!frame) return "right";
   const layer = frame.querySelector<HTMLElement>(".ghostty-layer");
